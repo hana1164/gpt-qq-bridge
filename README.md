@@ -87,3 +87,7 @@ ChatGPT 网页改版时，最常要改的是 `src/core.py` 开头的 `SEL_*` 选
 - **账号风险**：用程序自动操作 ChatGPT 网页可能违反 OpenAI 的使用条款；用第三方框架登录个人 QQ 号可能被风控或封号。请用小号，自行承担风险。
 - **消息会发给 ChatGPT**：使用者发给机器人的文字和图片会提交给 ChatGPT，并留在该账号的对话记录里。
 - **NapCat 的许可证**：NapCat 用的是它自己的 Limited Redistribution License，**禁止商业用途**。本仓库不包含 NapCat 的代码，使用时请遵守它的许可。
+
+## 许可证
+
+本仓库的代码使用 [MIT 许可证](LICENSE)。NapCat 不在其中，适用它自己的许可证。
