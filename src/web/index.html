@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPT QQ 中继</title>
+<link rel="icon" href="/icon.png">
+<style>
+:root {
+  --bg: #f4f5f7; --card: #ffffff; --text: #1d2129; --muted: #6b7280; --line: #e5e7eb;
+  --accent: #2563eb; --accent-text: #fff; --ok: #16a34a; --warn: #d97706; --err: #dc2626;
+  --input: #fff; --log-bg: #0f172a; --log-text: #e2e8f0; --chip: #eef2ff;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0f1115; --card: #181b21; --text: #e6e8eb; --muted: #9aa3af; --line: #2a2f37;
+    --accent: #3b82f6; --input: #11141a; --log-bg: #0b0d11; --chip: #1e2533; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 14px/1.6 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; }
+header { display: flex; align-items: center; gap: 12px; padding: 14px 24px; background: var(--card);
+  border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 2; flex-wrap: wrap; }
+header h1 { font-size: 17px; margin: 0; margin-right: auto; }
+.lights { display: flex; gap: 16px; color: var(--muted); flex-wrap: wrap; }
+.light { display: flex; align-items: center; gap: 6px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: #9ca3af; }
+.dot.on { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent); }
+.dot.wait { background: var(--warn); }
+main { display: grid; grid-template-columns: 380px 1fr; gap: 16px; padding: 16px 24px; max-width: 1300px; margin: 0 auto; }
+@media (max-width: 900px) { main { grid-template-columns: 1fr; padding: 16px; } }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+.card h2 { font-size: 14px; margin: 0 0 12px; display: flex; align-items: center; justify-content: space-between; }
+label { display: block; color: var(--muted); font-size: 12px; margin: 10px 0 4px; }
+input, select, textarea { width: 100%; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--input); color: var(--text); font: inherit; }
+textarea { resize: vertical; }
+input:focus, select:focus, textarea:focus { outline: 2px solid color-mix(in srgb, var(--accent) 40%, transparent); border-color: var(--accent); }
+.row { display: flex; gap: 10px; } .row > * { flex: 1; }
+button { padding: 8px 14px; border-radius: 6px; border: 1px solid var(--line); background: var(--card);
+  color: var(--text); font: inherit; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+button.danger { color: var(--err); }
+button:disabled { opacity: .5; cursor: default; }
+.big { width: 100%; padding: 12px; font-size: 15px; font-weight: 600; }
+.hint { color: var(--muted); font-size: 12px; margin: 4px 0 0; }
+.stats { display: flex; gap: 10px; margin-top: 12px; }
+.stat { flex: 1; background: var(--chip); border-radius: 8px; padding: 8px 10px; }
+.stat b { display: block; font-size: 18px; }
+.stat span { color: var(--muted); font-size: 12px; }
+#log { background: var(--log-bg); color: var(--log-text); border-radius: 8px; height: 360px; overflow-y: auto;
+  padding: 10px 12px; font: 12.5px/1.7 Consolas, "Microsoft YaHei", monospace; white-space: pre-wrap; word-break: break-all; }
+#log .t { color: #64748b; margin-right: 8px; }
+#log .ok { color: #4ade80; } #log .warn { color: #fbbf24; } #log .error { color: #f87171; }
+#log .in { color: #93c5fd; } #log .out { color: #c4b5fd; }
+#nc-log { background: var(--log-bg); color: #cbd5e1; border-radius: 8px; height: 200px; overflow-y: auto;
+  padding: 8px 12px; font: 12px/1.6 Consolas, "Microsoft YaHei", monospace; white-space: pre-wrap; word-break: break-all; }
+#nc-qr { text-align: center; margin-bottom: 12px; }
+#nc-qr img { width: 220px; height: 220px; image-rendering: pixelated; background: #fff; border-radius: 8px; display: block; margin: 0 auto 8px; }
+a.btn { padding: 8px 14px; border-radius: 6px; border: 1px solid var(--line); color: var(--text); text-decoration: none; font-size: 14px; }
+a.btn:hover { border-color: var(--accent); }
+.test-answer { margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: var(--chip); white-space: pre-wrap; display: none; max-height: 300px; overflow: auto; }
+.sess { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.sess:first-child { border-top: 0; }
+.sess div { flex: 1; min-width: 0; }
+.sess small { color: var(--muted); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.empty { color: var(--muted); font-size: 13px; }
+details summary { cursor: pointer; font-weight: 600; }
+details ol { padding-left: 20px; margin: 10px 0 0; }
+details li { margin-bottom: 6px; }
+code { background: var(--chip); padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+.radio { display: flex; gap: 14px; align-items: center; color: var(--text); font-size: 13px; }
+.radio label { display: flex; align-items: center; gap: 4px; margin: 0; color: var(--text); font-size: 13px; }
+.radio input[type=radio] { width: auto; }
+label.check { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 13px; margin: 8px 0 0; cursor: pointer; }
+label.check input { width: auto; margin: 0; }
+#toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #111827; color: #fff;
+  padding: 8px 16px; border-radius: 6px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+#offline { display: none; background: var(--err); color: #fff; text-align: center; padding: 6px; }
+</style>
+</head>
+<body>
+<div id="offline">与程序的连接已断开（程序可能已退出）。重新打开 exe 即可。</div><header>
+  <h1>GPT ⇄ QQ 中继</h1>
+  <div class="lights">
+    <span class="light"><i class="dot" id="d-run"></i><span id="t-run">未启动</span></span>
+    <span class="light"><i class="dot" id="d-qq"></i><span id="t-qq">QQ 未连接</span></span>
+    <span class="light"><i class="dot" id="d-gpt"></i><span id="t-gpt">ChatGPT 未就绪</span></span>
+  </div>
+  <button class="danger" id="quit">退出程序</button>
+</header>
+<main>
+  <section>
+    <div class="card">
+      <button class="big primary" id="toggle">启动</button>
+      <p class="hint" id="toggle-hint">ChatGPT 在窗口右侧，第一次需要在那里登录。中间的分隔线可以拖动。关掉窗口就是退出程序。</p>
+      <div class="stats">
+        <div class="stat"><b id="s-handled">0</b><span>已回复</span></div>
+        <div class="stat"><b id="s-queue">0</b><span>排队中</span></div>
+        <div class="stat"><b id="s-self">-</b><span>机器人 QQ</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <details id="guide">
+        <summary>第一次使用看这里</summary>
+        <ol>
+          <li>把 <b>NapCat</b>（Node 版）放在程序旁边的 <code>NapCat</code> 文件夹里，程序会在后台自动打开它；第一次在右边 NapCat 面板里点“登录二维码”，用机器人 QQ 号扫码。</li>
+          <li>NapCat 里要有一个端口为 <code>3001</code> 的 <b>WebSocket 服务器</b>（网页后台 → 网络配置）。设了 Token 的话填到下面。</li>
+          <li>下面“谁能触发”里填上允许使用的 QQ 号 / 群号，点保存。</li>
+          <li>点上面的“启动”，在窗口右侧登录 ChatGPT。三个灯都绿了就能用了。</li>
+          <li>QQ 里发 <code>/new</code> 可以开新对话。</li>
+        </ol>
+      </details>
+    </div>
+
+    <form class="card" id="cfg">
+      <h2>设置 <button type="submit" class="primary">保存</button></h2>
+      <label>NapCat WebSocket 地址</label>
+      <input name="onebot_ws" placeholder="ws://127.0.0.1:3001">
+      <label>Token（没设就留空）</label>
+      <input name="onebot_token" type="password" autocomplete="off">
+      <label>用哪个浏览器打开 ChatGPT</label>
+      <select name="browser_channel">
+        <option value="chrome">Google Chrome</option>
+        <option value="msedge">Microsoft Edge</option>
+      </select>
+
+      <label>允许私聊的 QQ 号（逗号或换行分隔，留空 = 所有人都能私聊）</label>
+      <textarea name="allowed_users" rows="2" placeholder="例如 12345678, 87654321"></textarea>
+      <label>允许的群号（留空 = 不回复任何群）</label>
+      <textarea name="allowed_groups" rows="2"></textarea>
+      <label>群里怎么触发</label>
+      <div class="radio">
+        <label><input type="radio" name="trigger_mode" value="at"> @机器人</label>
+        <label><input type="radio" name="trigger_mode" value="prefix"> 以前缀开头</label>
+        <input name="trigger_prefix" placeholder="如 gpt " style="flex:1">
+      </div>
+
+      <label>回复发到 QQ 的格式</label>
+      <select name="reply_mode">
+        <option value="auto">自动：有表格、图表、配图、选项或长文时发截图，其余发文字</option>
+        <option value="text">总是文字（方便复制）</option>
+        <option value="screenshot">总是截图（和网页上一模一样）</option>
+      </select>
+      <label class="check"><input type="checkbox" name="shot_with_text"> 发截图时同时附上文字版（长的合并转发，方便复制）</label>
+
+      <label style="margin-top:16px;color:var(--text);font-size:13px;font-weight:600">一键启动</label>
+      <label class="check"><input type="checkbox" name="auto_start"> 打开程序后自动启动中继</label>
+      <label class="check"><input type="checkbox" name="napcat_autostart"> 启动时自动打开 NapCat（已在运行就不重复打开）</label>
+      <label class="check"><input type="checkbox" name="napcat_close_on_exit"> 退出程序时关掉 NapCat</label>
+      <label>机器人 QQ 号（填了就快速登录，免扫码；首次使用仍需扫码一次）</label>
+      <input name="napcat_qq" inputmode="numeric" placeholder="例如 10000000">
+      <label>NapCat 文件夹（留空 = 自动在程序旁边查找）</label>
+      <input name="napcat_dir" placeholder="例如 D:\GPT-QQ中继\NapCat">
+
+      <details style="margin-top:12px">
+        <summary style="font-weight:normal;color:var(--muted);font-size:12px">高级</summary>
+        <div class="row">
+          <div><label>回复超时（秒）</label><input name="reply_timeout" type="number" min="30"></div>
+          <div><label>单条消息最大字数</label><input name="max_msg_len" type="number" min="100"></div>
+        </div>
+        <label>ChatGPT 地址</label>
+        <input name="chatgpt_url">
+      </details>
+    </form>
+  </section>
+
+  <section>
+    <div class="card">
+      <h2>运行日志 <button type="button" id="clear">清空</button></h2>
+      <div id="log"></div>
+    </div>
+
+    <div class="card">
+      <h2>NapCat（QQ 机器人）
+        <span class="row" style="flex:0 0 auto;gap:8px">
+          <button type="button" id="nc-qr-btn">登录二维码</button>
+          <a id="nc-webui" class="btn" target="_blank" hidden>NapCat 后台 ↗</a>
+        </span>
+      </h2>
+      <div id="nc-qr" hidden>
+        <p class="hint" style="margin:0 0 8px">用机器人小号的手机 QQ 扫码登录。二维码会过期，过期了点“刷新”。</p>
+        <img id="nc-qr-img" alt="NapCat 登录二维码">
+        <div><button type="button" id="nc-qr-refresh">刷新</button> <button type="button" id="nc-qr-hide">收起</button></div>
+      </div>
+      <div id="nc-log"></div>
+    </div>
+
+    <div class="card">
+      <h2>测试提问（不经过 QQ，直接问 GPT）</h2>
+      <div class="row" style="align-items:flex-start">
+        <textarea id="test-text" rows="2" placeholder="输入一句话试试，Ctrl+Enter 发送" style="flex:4"></textarea>
+        <button class="primary" id="test-btn" style="flex:1">发送</button>
+      </div>
+      <div class="test-answer" id="test-answer"></div>
+    </div>
+
+    <div class="card">
+      <h2>对话记录 <button type="button" class="danger" id="reset-all">全部重置</button></h2>
+      <p class="hint" style="margin:-6px 0 8px">每个私聊 / 群各自对应一个 ChatGPT 对话。重置后下次提问会开新对话。</p>
+      <div id="sessions"></div>
+    </div>
+  </section>
+</main>
+<div id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const form = $("#cfg");
+let state = {};
+
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.style.opacity = 1;
+  clearTimeout(t._h); t._h = setTimeout(() => t.style.opacity = 0, 2200);
+}
+async function api(path, body) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+}
+
+function fillConfig(c) {
+  for (const k of ["onebot_ws", "onebot_token", "browser_channel", "reply_timeout", "max_msg_len", "chatgpt_url",
+                   "napcat_qq", "napcat_dir", "reply_mode"])
+    form.elements[k].value = c[k] ?? "";
+  if (!form.elements.reply_mode.value) form.elements.reply_mode.value = "auto";
+  for (const k of ["auto_start", "napcat_autostart", "napcat_close_on_exit", "shot_with_text"]) form.elements[k].checked = !!c[k];
+  form.elements.allowed_users.value = (c.allowed_users || []).join(", ");
+  form.elements.allowed_groups.value = (c.allowed_groups || []).join(", ");
+  const isAt = !c.group_trigger || c.group_trigger === "at";
+  form.querySelector(`[name=trigger_mode][value=${isAt ? "at" : "prefix"}]`).checked = true;
+  form.elements.trigger_prefix.value = isAt ? "" : c.group_trigger;
+}
+const parseIds = s => s.split(/[\s,，;；]+/).map(x => x.trim()).filter(Boolean).map(Number).filter(n => n > 0);
+
+form.addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = form.elements;
+  const prefix = f.trigger_prefix.value;
+  const mode = form.querySelector("[name=trigger_mode]:checked").value;
+  if (mode === "prefix" && !prefix.trim()) return toast("请填写前缀");
+  const cfg = {
+    onebot_ws: f.onebot_ws.value.trim(), onebot_token: f.onebot_token.value.trim(),
+    browser_channel: f.browser_channel.value,
+    allowed_users: parseIds(f.allowed_users.value), allowed_groups: parseIds(f.allowed_groups.value),
+    group_trigger: mode === "at" ? "at" : prefix,
+    reply_timeout: Number(f.reply_timeout.value) || 300, max_msg_len: Number(f.max_msg_len.value) || 1500,
+    chatgpt_url: f.chatgpt_url.value.trim() || "https://chatgpt.com/",
+    reply_mode: f.reply_mode.value, shot_with_text: f.shot_with_text.checked,
+    auto_start: f.auto_start.checked, napcat_autostart: f.napcat_autostart.checked,
+    napcat_close_on_exit: f.napcat_close_on_exit.checked,
+    napcat_qq: f.napcat_qq.value.replace(/\D/g, ""), napcat_dir: f.napcat_dir.value.trim(),
+  };
+  try { fillConfig(await api("/api/config", cfg)); toast("已保存"); } catch (err) { toast(err.message); }
+});
+form.elements.trigger_prefix.addEventListener("focus", () => form.querySelector("[name=trigger_mode][value=prefix]").checked = true);
+
+function setLight(id, cls, text) { $("#d-" + id).className = "dot " + cls; $("#t-" + id).textContent = text; }
+function renderStatus(s) {
+  state = s;
+  setLight("run", s.running ? "on" : "", s.running ? "运行中" : "未启动");
+  setLight("qq", s.qq_connected ? "on" : s.running ? "wait" : "", s.qq_connected ? "QQ 已连接" : s.running ? "QQ 连接中…" : "QQ 未连接");
+  setLight("gpt", s.gpt_ready ? "on" : s.running ? "wait" : "", s.gpt_ready ? "ChatGPT 就绪" : s.running ? "等待登录 ChatGPT…" : "ChatGPT 未就绪");
+  const b = $("#toggle");
+  b.textContent = s.running ? "停止" : "启动";
+  b.classList.toggle("primary", !s.running);
+  b.disabled = false;
+  $("#s-handled").textContent = s.handled;
+  $("#s-queue").textContent = s.queue;
+  $("#s-self").textContent = s.self_id || "-";
+}
+
+function addLog(e) {
+  const box = $("#log");
+  const stick = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
+  const line = document.createElement("div");
+  line.innerHTML = `<span class="t">${e.time}</span>`;
+  const span = document.createElement("span");
+  span.className = e.level; span.textContent = e.text;
+  line.appendChild(span); box.appendChild(line);
+  while (box.children.length > 500) box.firstChild.remove();
+  if (stick) box.scrollTop = box.scrollHeight;
+}
+
+function renderSessions(sessions) {
+  const box = $("#sessions"); box.innerHTML = "";
+  const keys = Object.keys(sessions || {});
+  if (!keys.length) { box.innerHTML = '<p class="empty">还没有对话</p>'; return; }
+  for (const k of keys) {
+    const s = sessions[k];
+    const row = document.createElement("div"); row.className = "sess";
+    const info = document.createElement("div");
+    info.innerHTML = "<span></span><small></small>";
+    info.firstChild.textContent = s.label || k;
+    info.lastChild.textContent = `${s.time || ""}  ${s.url || ""}`;
+    const btn = document.createElement("button"); btn.textContent = "重置";
+    btn.onclick = () => api("/api/reset", { key: k }).then(() => toast("已重置"));
+    row.append(info, btn); box.appendChild(row);
+  }
+}
+
+$("#toggle").onclick = async () => {
+  $("#toggle").disabled = true;
+  try { await api(state.running ? "/api/stop" : "/api/start"); } catch (e) { toast(e.message); $("#toggle").disabled = false; }
+};
+$("#clear").onclick = () => $("#log").innerHTML = "";
+$("#reset-all").onclick = () => { if (confirm("重置所有对话？")) api("/api/reset", {}).then(() => toast("已全部重置")); };
+$("#quit").onclick = async () => {
+  if (!confirm("退出程序？会关闭这个窗口、停止中继（以及由本程序打开的 NapCat）。")) return;
+  await api("/api/quit").catch(() => {});
+};
+
+// ---- NapCat 面板
+function addNapcat(line) {
+  const box = $("#nc-log");
+  const stick = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
+  const div = document.createElement("div"); div.textContent = line; box.appendChild(div);
+  while (box.children.length > 400) box.firstChild.remove();
+  if (stick) box.scrollTop = box.scrollHeight;
+}
+function setWebui(url) {
+  const a = $("#nc-webui");
+  if (url) { a.href = url; a.hidden = false; }
+}
+function showQr() {
+  const img = $("#nc-qr-img");
+  img.onerror = () => { $("#nc-qr").hidden = true; toast("还没有二维码（NapCat 可能已经登录了，或者还在启动）"); };
+  img.src = "/napcat/qrcode?t=" + Date.now();
+  $("#nc-qr").hidden = false;
+}
+$("#nc-qr-btn").onclick = showQr;
+$("#nc-qr-refresh").onclick = showQr;
+$("#nc-qr-hide").onclick = () => $("#nc-qr").hidden = true;
+
+async function sendTest() {
+  const text = $("#test-text").value.trim();
+  if (!text) return;
+  const btn = $("#test-btn"), out = $("#test-answer");
+  btn.disabled = true; btn.textContent = "等待回复…";
+  out.style.display = "block"; out.textContent = "…";
+  try { out.textContent = (await api("/api/test", { text })).answer || "(空回复)"; }
+  catch (e) { out.textContent = "失败：" + e.message; }
+  btn.disabled = false; btn.textContent = "发送";
+}
+$("#test-btn").onclick = sendTest;
+$("#test-text").addEventListener("keydown", e => { if (e.key === "Enter" && e.ctrlKey) sendTest(); });
+
+function connect() {
+  const ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onopen = () => $("#offline").style.display = "none";
+  ws.onmessage = ev => {
+    const m = JSON.parse(ev.data);
+    if (m.type === "init") {
+      fillConfig(m.config); renderSessions(m.sessions); renderStatus(m);
+      $("#log").innerHTML = ""; m.history.forEach(addLog);
+      if (!m.history.length && !Object.keys(m.sessions).length) $("#guide").open = true;
+      $("#nc-log").innerHTML = ""; (m.napcat || []).forEach(addNapcat); setWebui(m.napcat_webui);
+    } else if (m.type === "napcat") {
+      addNapcat(m.text); setWebui(m.webui);
+      if (m.qr) setTimeout(showQr, 800);  // NapCat 说要扫码时自动把二维码显示出来
+    } else if (m.type === "status") renderStatus(m);
+    else if (m.type === "log") addLog(m);
+    else if (m.type === "sessions") renderSessions(m.sessions);
+  };
+  ws.onclose = () => { $("#offline").style.display = "block"; setTimeout(connect, 2000); };
+}
+connect();
+</script>
+</body>
+</html>
