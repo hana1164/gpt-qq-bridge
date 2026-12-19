@@ -32,7 +32,7 @@ QQ 用户 ⇄ NapCat（机器人 QQ 小号）⇄ 本程序 ⇄ ChatGPT 网页（
 
 ## 安装和使用
 
-1. 下载本程序：到本仓库的 Releases 页面下载 `GPT-QQ中继.exe`，或者按下面“自己打包”的步骤生成。
+1. 下载本程序：到本仓库的 [Releases 页面](https://github.com/hana1164/gpt-qq-bridge/releases/latest) 下载 `GPT-QQ.exe`（GitHub 会去掉文件名里的中文，和 `GPT-QQ中继.exe` 是同一个程序），或者按下面“自己打包”的步骤生成。
 2. 下载 NapCat：到 [NapCat Releases](https://github.com/NapNeko/NapCatQQ/releases) 下载 `NapCat.Shell.Windows.Node.zip`（本项目用 v4.18.42 测试过），解压到 exe 旁边，文件夹命名为 `NapCat`：
    ```
    某个文件夹\
